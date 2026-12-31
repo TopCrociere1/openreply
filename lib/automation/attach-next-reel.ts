@@ -10,6 +10,29 @@ function isReel(media: InstagramMedia): boolean {
   return media.media_product_type === "REELS";
 }
 
+/**
+ * Top Crociere: a pending campaign whose goal is "hashtag:#guidageiranger" waits for the reel
+ * that carries that exact hashtag instead of taking whatever reel comes next, so the many
+ * "GUIDA" campaigns each find their own city. The goal field is reused to avoid a migration.
+ * Returns the hashtag without "#", "" when the goal asks for one that is not valid (such a
+ * campaign must never fall back to an unrelated reel), null for ordinary campaigns.
+ */
+export function requiredHashtag(goal: string | null | undefined): string | null {
+  const match = /^\s*hashtag:(.*)$/i.exec(goal ?? "");
+  if (!match) return null;
+  const tag = match[1].trim().replace(/^#/, "").toLowerCase();
+  return /^[a-z0-9_]+$/.test(tag) ? tag : "";
+}
+
+export function captionHasHashtag(
+  caption: string | null | undefined,
+  tag: string
+): boolean {
+  if (!tag) return false;
+  const found = (caption ?? "").match(/#[\p{L}\p{N}_]+/gu) ?? [];
+  return found.some((hashtag) => hashtag.slice(1).toLowerCase() === tag);
+}
+
 export type AttachNextReelResult = {
   checked: number;
   bound: number;
@@ -71,8 +94,12 @@ export async function attachPendingNextReels(): Promise<AttachNextReelResult> {
 
     for (const automation of automations) {
       // The "next" reel = the earliest one posted after the campaign was created.
-      const nextReel = reels.find(
-        (reel) => new Date(reel.timestamp) > automation.createdAt
+      // With a hashtag it is the reel that carries it, whenever it was posted.
+      const tag = requiredHashtag(automation.goal);
+      const nextReel = reels.find((reel) =>
+        tag === null
+          ? new Date(reel.timestamp) > automation.createdAt
+          : captionHasHashtag(reel.caption, tag)
       );
       if (!nextReel) continue;
 
