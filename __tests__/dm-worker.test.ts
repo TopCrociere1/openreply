@@ -93,7 +93,8 @@ vi.mock("@/lib/meta/oauth", () => ({
   decryptToken: mockDecryptToken,
 }));
 
-vi.mock("@/lib/utils/keyword-matcher", () => ({
+vi.mock("@/lib/utils/keyword-matcher", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/utils/keyword-matcher")>()),
   matchKeywords: mockMatchKeywords,
 }));
 

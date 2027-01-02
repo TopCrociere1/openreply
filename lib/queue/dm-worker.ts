@@ -40,6 +40,7 @@ import {
   type InstagramContext,
 } from "@/lib/instagram/provider";
 import { matchKeywords } from "@/lib/utils/keyword-matcher";
+import { selectDirectMessageMatches } from "@/lib/automation/direct-message-matches";
 import { reserveDMSlot, releaseDMSlot } from "@/lib/utils/rate-limiter";
 import {
   releaseWorkspaceDMReservation,
@@ -1316,17 +1317,10 @@ async function processMessage(job: Job<ProcessMessageJob>): Promise<void> {
 
   const dedupeId = `dm:${messageId}`;
 
-  for (const automation of automations) {
-    const matchResult = automation.matchAnyWord
-      ? { matched: true, matchedKeyword: null }
-      : matchKeywords(
-          messageText,
-          automation.keywords,
-          automation.wholeWordMatch
-        );
-
-    if (!matchResult.matched) continue;
-
+  for (const { automation, matchedKeyword } of selectDirectMessageMatches(
+    messageText,
+    automations
+  )) {
     const existingLog = await prisma.dmLog.findUnique({
       where: {
         automationId_commentId: {
@@ -1353,7 +1347,7 @@ async function processMessage(job: Job<ProcessMessageJob>): Promise<void> {
       commenterId: senderId,
       commentText: messageText,
       commentId: dedupeId,
-      matchedKeyword: matchResult.matchedKeyword,
+      matchedKeyword,
     };
 
     if (!hasInstagramCredentials(automation.instagramAccount)) {
